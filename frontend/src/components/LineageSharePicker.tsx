@@ -11,6 +11,12 @@ import {
   type SharePreview,
 } from "../api/client";
 import { ErrorBanner } from "./ErrorBanner";
+import {
+  PreviewSortHeader,
+  comparePreviewItems,
+  type PreviewSortDir,
+  type PreviewSortKey,
+} from "./PreviewSort";
 import { StatusBadge } from "./StatusBadge";
 
 interface Crumb {
@@ -35,6 +41,8 @@ export function LineageSharePicker({ url, passCode, onSelectionChange }: Props) 
   const [loading, setLoading] = useState(false);
   const [folderLoading, setFolderLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [sortKey, setSortKey] = useState<PreviewSortKey>("name");
+  const [sortDir, setSortDir] = useState<PreviewSortDir>("asc");
 
   useEffect(() => {
     setPreview(null);
@@ -175,6 +183,24 @@ export function LineageSharePicker({ url, passCode, onSelectionChange }: Props) 
     });
   };
 
+  const sortedItems = useMemo(() => {
+    const items = [...(preview?.items ?? [])];
+    items.sort((a, b) => {
+      const result = comparePreviewItems(a, b, sortKey);
+      return sortDir === "asc" ? result : -result;
+    });
+    return items;
+  }, [preview, sortKey, sortDir]);
+
+  const changeSort = (key: PreviewSortKey) => {
+    if (key === sortKey) {
+      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
+    } else {
+      setSortKey(key);
+      setSortDir("asc");
+    }
+  };
+
   const allCurrentSelected =
     Boolean(preview?.items.length) &&
     preview!.items.every((item) => selected.has(item.id));
@@ -293,13 +319,34 @@ export function LineageSharePicker({ url, passCode, onSelectionChange }: Props) 
                       aria-label="全选当前目录"
                     />
                   </Table.ColumnHeaderCell>
-                  <Table.ColumnHeaderCell>名称</Table.ColumnHeaderCell>
-                  <Table.ColumnHeaderCell>类型</Table.ColumnHeaderCell>
-                  <Table.ColumnHeaderCell>大小</Table.ColumnHeaderCell>
+                  <Table.ColumnHeaderCell>
+                    <PreviewSortHeader
+                      label="名称"
+                      active={sortKey === "name"}
+                      dir={sortDir}
+                      onClick={() => changeSort("name")}
+                    />
+                  </Table.ColumnHeaderCell>
+                  <Table.ColumnHeaderCell>
+                    <PreviewSortHeader
+                      label="类型"
+                      active={sortKey === "kind"}
+                      dir={sortDir}
+                      onClick={() => changeSort("kind")}
+                    />
+                  </Table.ColumnHeaderCell>
+                  <Table.ColumnHeaderCell>
+                    <PreviewSortHeader
+                      label="大小"
+                      active={sortKey === "size"}
+                      dir={sortDir}
+                      onClick={() => changeSort("size")}
+                    />
+                  </Table.ColumnHeaderCell>
                 </Table.Row>
               </Table.Header>
               <Table.Body>
-                {preview.items.map((item) => {
+                {sortedItems.map((item) => {
                   const isFolder = item.kind === "drive#folder";
                   return (
                     <Table.Row key={item.id}>

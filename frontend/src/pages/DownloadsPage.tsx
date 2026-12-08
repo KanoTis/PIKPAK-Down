@@ -12,9 +12,6 @@ import {
   TextField,
 } from "@radix-ui/themes";
 import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
   ChevronRight,
   Download,
   File,
@@ -38,6 +35,12 @@ import {
 import { ConfirmButton } from "../components/ConfirmButton";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { PageHeader } from "../components/PageHeader";
+import {
+  PreviewSortHeader,
+  comparePreviewItems,
+  type PreviewSortDir,
+  type PreviewSortKey,
+} from "../components/PreviewSort";
 import { StatusBadge } from "../components/StatusBadge";
 
 interface Crumb {
@@ -50,8 +53,6 @@ interface DownloadTargets {
   items: { path: string; label: string }[];
 }
 
-type SortKey = "name" | "kind" | "size";
-type SortDir = "asc" | "desc";
 type JobCategory = "downloading" | "queued" | "failed" | "success";
 
 const JOB_TABS: { key: JobCategory; label: string }[] = [
@@ -129,49 +130,6 @@ function groupJobs(jobs: DownloadJob[]): JobGroup[] {
     );
 }
 
-function compareItems(a: PreviewItem, b: PreviewItem, key: SortKey): number {
-  if (key === "name") {
-    return a.name.localeCompare(b.name, "zh-CN", {
-      numeric: true,
-      sensitivity: "base",
-    });
-  }
-  if (key === "kind") {
-    const rank = (item: PreviewItem) =>
-      item.kind === "drive#folder" ? 0 : item.is_video ? 1 : 2;
-    return rank(a) - rank(b);
-  }
-  const aFolder = a.kind === "drive#folder";
-  const bFolder = b.kind === "drive#folder";
-  if (aFolder !== bFolder) return aFolder ? 1 : -1;
-  return (a.size ?? 0) - (b.size ?? 0);
-}
-
-function SortHeader({
-  label,
-  active,
-  dir,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  dir: SortDir;
-  onClick: () => void;
-}) {
-  const Icon = active ? (dir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
-  return (
-    <button
-      type="button"
-      className={`sort-header${active ? " is-active" : ""}`}
-      onClick={onClick}
-      aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"}
-    >
-      {label}
-      <Icon size={12} aria-hidden />
-    </button>
-  );
-}
-
 function joinPath(parent: string, name: string): string {
   return parent ? `${parent}/${name}` : name;
 }
@@ -190,8 +148,8 @@ export function DownloadsPage() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [folderLoading, setFolderLoading] = useState(false);
   const [targetSubdir, setTargetSubdir] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("name");
-  const [sortDir, setSortDir] = useState<SortDir>("asc");
+  const [sortKey, setSortKey] = useState<PreviewSortKey>("name");
+  const [sortDir, setSortDir] = useState<PreviewSortDir>("asc");
   const [jobTab, setJobTab] = useState<JobCategory>("downloading");
 
   const targetsQuery = useQuery({
@@ -415,13 +373,13 @@ export function DownloadsPage() {
   const sortedItems = useMemo(() => {
     const items = [...(preview?.items ?? [])];
     items.sort((a, b) => {
-      const result = compareItems(a, b, sortKey);
+      const result = comparePreviewItems(a, b, sortKey);
       return sortDir === "asc" ? result : -result;
     });
     return items;
   }, [preview, sortKey, sortDir]);
 
-  const changeSort = (key: SortKey) => {
+  const changeSort = (key: PreviewSortKey) => {
     if (key === sortKey) {
       setSortDir((current) => (current === "asc" ? "desc" : "asc"));
     } else {
@@ -592,7 +550,7 @@ export function DownloadsPage() {
                     />
                   </Table.ColumnHeaderCell>
                   <Table.ColumnHeaderCell>
-                    <SortHeader
+                    <PreviewSortHeader
                       label="名称"
                       active={sortKey === "name"}
                       dir={sortDir}
@@ -600,7 +558,7 @@ export function DownloadsPage() {
                     />
                   </Table.ColumnHeaderCell>
                   <Table.ColumnHeaderCell>
-                    <SortHeader
+                    <PreviewSortHeader
                       label="类型"
                       active={sortKey === "kind"}
                       dir={sortDir}
@@ -608,7 +566,7 @@ export function DownloadsPage() {
                     />
                   </Table.ColumnHeaderCell>
                   <Table.ColumnHeaderCell>
-                    <SortHeader
+                    <PreviewSortHeader
                       label="大小"
                       active={sortKey === "size"}
                       dir={sortDir}
